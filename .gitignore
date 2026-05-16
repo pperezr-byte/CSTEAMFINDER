@@ -1,0 +1,12 @@
+.env
+*.env
+cookies*
+*token*
+*session*
+data/raw/
+exports/
+downloads/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
