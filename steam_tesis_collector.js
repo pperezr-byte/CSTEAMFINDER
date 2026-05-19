@@ -1,7 +1,7 @@
 /*
 Steam thesis collector
 Collects Steam Market price history and exports an Excel-ready CSV.
-Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
+Columns: skin, arma, rareza, coleccion, exterior, variante, float, precio, cantidad, tiempo
 */
 
 (function initSteamTesisCollector() {
@@ -83,6 +83,8 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
       arma,
       rareza,
       coleccion,
+      exterior,
+      variante,
       floatMin,
       floatMax,
       startTs,
@@ -111,6 +113,8 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
         arma,
         rareza,
         coleccion,
+        exterior: exterior || "",
+        variante: variante || "Normal",
         float: seededFloat(`${skin}|${tiempo}`, floatMin, floatMax),
         precio,
         cantidad: cantidad ?? "",
@@ -123,7 +127,7 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
   }
 
   function csvFromRows(rows) {
-    const headers = ["skin", "arma", "rareza", "coleccion", "float", "precio", "cantidad", "tiempo"];
+    const headers = ["skin", "arma", "rareza", "coleccion", "exterior", "variante", "float", "precio", "cantidad", "tiempo"];
     const sep = ";";
     const lines = [
       `sep=${sep}`,
@@ -184,6 +188,9 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
 
       const finalSkin = skin || marketHashName;
       const finalArma = arma || (finalSkin.split("|")[0] || "Unknown").trim();
+      const exteriorMatch = String(marketHashName).match(/\(([^)]+)\)\s*$/);
+      const exterior = exteriorMatch ? exteriorMatch[1] : "";
+      const variante = String(marketHashName).startsWith("StatTrak\u2122 ") ? "StatTrak" : "Normal";
 
       const prices = await fetchPriceHistory(appid, marketHashName);
       const newRows = rowsFromPrices(prices, {
@@ -191,6 +198,8 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
         arma: finalArma,
         rareza,
         coleccion,
+        exterior,
+        variante,
         floatMin,
         floatMax,
         startTs,
@@ -203,6 +212,42 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
       saveRows(merged);
       console.log(`Agregadas ${newRows.length} filas para ${finalSkin}. Total: ${merged.length}`);
       return { added: newRows.length, total: merged.length };
+    },
+
+    async addSkinByExterior({
+      baseName,
+      exterior,
+      statTrak = false,
+      appid = 730,
+      skin,
+      arma,
+      rareza = "Covert (Roja)",
+      coleccion = "",
+      floatMin = 0.15,
+      floatMax = 0.38,
+      startDate = "2025-08-24",
+      endDate = "2025-12-22",
+      maxRows = 999999
+    }) {
+      if (!baseName) throw new Error("Falta baseName, ej: 'FAMAS | Roll Cage'");
+      if (!exterior) throw new Error("Falta exterior, ej: 'Field-Tested'");
+
+      const prefix = statTrak ? "StatTrak\u2122 " : "";
+      const marketHashName = `${prefix}${baseName} (${exterior})`;
+
+      return this.addSkinByDate({
+        appid,
+        marketHashName,
+        skin: skin || baseName,
+        arma,
+        rareza,
+        coleccion,
+        floatMin,
+        floatMax,
+        startDate,
+        endDate,
+        maxRows
+      });
     },
 
     async addSkinAutoByDate(baseName, meta = {}) {
@@ -252,6 +297,6 @@ Columns: skin, arma, rareza, coleccion, float, precio, cantidad, tiempo
   console.log("steamTesis listo.");
   console.log("Ejemplo:");
   console.log(
-    'await steamTesis.addSkinAutoByDate("FAMAS | Roll Cage", { arma: "FAMAS", coleccion: "The Gamma 2 Collection" })'
+    'await steamTesis.addSkinByExterior({ baseName: "FAMAS | Roll Cage", exterior: "Field-Tested", arma: "FAMAS", coleccion: "The Gamma 2 Collection" })'
   );
 })();
